@@ -1,0 +1,288 @@
+# KQL basics and first detection drafts
+
+Lab tenant. Notes started Nov 14, 2026. Updated Dec 6, 2026.
+All times in Log Analytics are UTC. Local time (Toronto) is 5 hours behind.
+
+---
+
+## 1. Device-code sign-ins (draft for Detection #2)
+
+Status: UNTESTED. Written before any device-code attack has been run in the lab.
+Test: run the attack against my own test user and find the log row.
+
+```kql
+SigninLogs
+| where TimeGenerated > ago(1h)
+| where AuthenticationProtocol == "deviceCode"
+| where ResultType == 0
+| project TimeGenerated, UserPrincipalName, AppDisplayName, IPAddress, Location
+```
+
+Notes:
+- ResultType is stored as text in SigninLogs. If this returns nothing when it should not, try `ResultType == "0"`.
+- Confirm in a real row that AuthenticationProtocol shows `deviceCode` in my tenant.
+- Also check AADNonInteractiveUserSignInLogs. A rule that only reads SigninLogs can miss token use.
+
+Catches (expected, once tested):
+- Successful sign-ins that used the device code flow.
+
+Misses / not yet handled:
+- Legitimate device-code use (shared devices, CLI tools, meeting-room hardware) will also appear. No tuning done yet.
+- Non-interactive sign-ins (second table).
+- Failed device-code attempts (filtered out by ResultType).
+
+---
+
+## 2. Consent to application: hunting query
+
+Shows every consent event with who consented, which app, whether an admin consented, and the permissions.
+Uses mv-apply and make_bag, which I have not learned yet. Revisit later.
+
+```kql
+AuditLogs
+| where TimeGenerated > ago(2h)
+| where OperationName == "Consent to application"
+| extend Actor = tostring(InitiatedBy.user.userPrincipalName)
+| extend App = tostring(TargetResources[0].displayName)
+| mv-apply p = TargetResources[0].modifiedProperties on (
+    summarize Props = make_bag(bag_pack(tostring(p.displayName), tostring(p.newValue))))
+| extend IsAdminConsent = tostring(Props["ConsentContext.IsAdminConsent"]),
+         Permissions = tostring(Props["ConsentAction.Permissions"])
+| project TimeGenerated, Actor, App, IsAdminConsent, Permissions
+```
+
+Field names confirmed in my tenant:
+- ConsentContext.IsAdminConsent (value shows as "True" with quotes)
+- ConsentAction.Permissions (contains the text `Scope: Mail.Read Mail.Send offline_access`)
+- ConsentType inside the permissions text: `Principal` (one user) vs `AllPrincipals` (whole tenant)
+
+---
+
+## 3. Consent to application: risky-permission rule (Detection #1, published Dec 20)
+
+### v2 (Dec 16, 2026): the rule I'm publishing
+
+Status: WORKS. Fire check and quiet check both pass (Dec 16).
+Written by me using my own notes (queries 6 and 8), not fully from memory. The extract line came from query 8, which was given to me on Dec 13.
+
+```kql
+AuditLogs
+| where TimeGenerated > ago(1d)
+| where OperationName == "Consent to application"
+| mv-expand tr = TargetResources
+| mv-expand mp = tr.modifiedProperties
+| where tostring(mp.displayName) == "ConsentAction.Permissions"
+| extend Actor = tostring(InitiatedBy.user.userPrincipalName)
+| extend App = tostring(TargetResources[0].displayName)
+| where tostring(mp.newValue) has_any ("Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite", "offline_access")
+| extend ConsentType = extract(@"ConsentType:\s*(\w+)", 1, tostring(mp.newValue))
+| project TimeGenerated, Actor, App, ConsentType
+```
+
+Tests (Dec 16):
+- Quiet check: PASS. Habibi App Test (User.Read only, Principal, Dec 6) does not appear.
+- Filter check: with line 9 commented out (`//`) over 90 days, only Habibi appeared. So the old FAke App consent was never in my Sentinel data; the filter was not the problem.
+- Fire check: PASS. Fresh consent to FAke App (Mail.Read + offline_access) on Dec 16, 23:49 UTC. Row: FAke App, Principal. Actor was my admin account consenting for itself (not a test user), so ConsentType = Principal is correct.
+
+What changed from v1:
+- Finds the permissions row by name instead of searching all of TargetResources[0].modifiedProperties, so a match elsewhere in that text no longer fires.
+- Added offline_access (keeps access after a password reset).
+- Added Actor and ConsentType (AllPrincipals = whole-organization approval, higher priority).
+
+Catches:
+- Consents (user or admin) whose permissions include a term on my list, with who approved it and whether it covers one user or everyone.
+
+Misses / known problems:
+- Risky permissions not on my list (other Graph scopes) are missed.
+- `has` matches whole terms, so I list Mail.Read and Mail.ReadWrite separately.
+- Legitimate apps that use mail permissions will also fire. No allow-list yet.
+- ConsentType is shown but not yet used to raise severity.
+- App still read with TargetResources[0]; tr.displayName would be cleaner.
+
+### v1 (Dec 5, 2026): first draft, kept for comparison
+
+Note: v1's status line said "confirmed on the FAke App test". That check is not in my Sentinel data (see filter check above), so treat v1 as untested.
+
+```kql
+AuditLogs
+| where TimeGenerated > ago(1d)
+| where OperationName == "Consent to application"
+| where tostring(TargetResources[0].modifiedProperties) has_any ("Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite")
+| extend Actor = tostring(InitiatedBy.user.userPrincipalName)
+| extend App = tostring(TargetResources[0].displayName)
+| project TimeGenerated, Actor, App
+```
+
+## 4. SigninLogs practice queries (corrected versions)
+
+```kql
+// 1. Successful sign-ins, newest first
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType == "0"
+| project TimeGenerated, UserPrincipalName, AppDisplayName, IPAddress, Location, ClientAppUsed
+| sort by TimeGenerated desc
+
+// 2. Consent-required failures (65001), with the reason in words
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType == "65001"
+| project TimeGenerated, UserPrincipalName, AppDisplayName, AppId, IPAddress, ResultDescription
+
+// 3. Sign-ins from outside Canada (check how Location is written in my tenant: "CA" or other)
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where isnotempty(Location) and Location != "CA"
+| project TimeGenerated, UserPrincipalName, Location, IPAddress, ConditionalAccessStatus
+| sort by TimeGenerated desc
+
+// 4. Consent-required failures counted by app (first summarize)
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType == "65001"
+| summarize Failures = count() by AppDisplayName
+| sort by Failures desc
+
+// 5. Failed sign-ins counted by user (spike on one user can mean password spray)
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType != "0"
+| summarize Failures = count() by UserPrincipalName
+| sort by Failures desc
+```
+
+Mistakes fixed along the way (kept so I do not repeat them):
+- `Location != "ca"` returned everything because KQL string comparison is case-sensitive and country codes are uppercase.
+- `ResultType != ""` matches successes too (success is "0"), so it was not a failure filter.
+- ResultType is text, so it is written `"0"`, not `0`.
+- Device-code query (section 1) is the 6th query in this file and is still untested.
+
+---
+
+## 5. Consent events with their permissions text (Dec 6, 2026)
+
+Status: WORKS. Returned the Habibi App Test consent with `ConsentType: Principal, Scope: User.Read`.
+
+```kql
+AuditLogs
+| where TimeGenerated > ago(30d)
+| where OperationName contains "Consent"
+| extend Perm = tostring(TargetResources[0].modifiedProperties[4].newValue)
+| where Perm has "User.Read"
+| project TimeGenerated, OperationName, InitiatedBy, Result, Perm
+```
+
+Catches:
+- Consent events whose permissions text includes the scope I search for.
+
+Misses / known problems:
+- Assumes the permissions are always in item [4] of modifiedProperties. If Microsoft adds a field, they move and the query goes quiet with no error.
+- Shows the whole permissions sentence, not just the scope.
+- Fix both on Wed Dec 9: `mv-expand` to find the item by name (`ConsentAction.Permissions`), then `extract(@"Scope:\s*([^,]+)", 1, ...)` to pull out only the scope.
+
+---
+
+## 6. Consent events: permissions found by name (Dec 13, 2026)
+
+Status: WORKS. Fixes the two problems in section 5: finds the permissions item by its label instead of position [4].
+
+```kql
+AuditLogs
+| where TimeGenerated > ago(30d)
+| where OperationName == "Consent to application"
+| mv-expand tr = TargetResources
+| mv-expand mp = tr.modifiedProperties
+| where tostring(mp.displayName) == "ConsentAction.Permissions"
+| project TimeGenerated, App = tostring(tr.displayName), Permissions = tostring(mp.newValue)
+```
+
+How it works:
+- First `mv-expand` opens TargetResources; the second opens modifiedProperties inside it (one row per property).
+- `where ... == "ConsentAction.Permissions"` keeps only the permissions row, wherever Microsoft puts it.
+- `project` only sees rows that survived the `where`, so `mp.newValue` is the permissions value.
+
+---
+
+## 7. Conditional Access policies that applied to each sign-in (Dec 13, 2026)
+
+Status: WORKS in the lab. Written by me after one round of fixes.
+
+```kql
+SigninLogs
+| where TimeGenerated > ago(30d)
+| mv-expand ca = ConditionalAccessPolicies
+| where tostring(ca.result) in ("success", "failure")
+| project TimeGenerated, UserPrincipalName, UserDisplayName, Policy = tostring(ca.displayName), Result = tostring(ca.result)
+```
+
+Catches:
+- Every CA policy that actually applied to a sign-in, and whether its controls were met (success) or not (failure).
+
+Misses:
+- Report-only policies (their results have different values) and policies that were notApplied.
+
+Next: add `| summarize count() by Policy, Result` to review a CA baseline over 30 days.
+
+---
+
+## 8. Consent events: who approved it, and for whom (Dec 13, 2026)
+
+Status: WORKS. Built by me on top of query 6; the extract line was given to me (extract not learned yet).
+
+```kql
+AuditLogs
+| where TimeGenerated > ago(30d)
+| where OperationName == "Consent to application"
+| mv-expand tr = TargetResources
+| mv-expand mp = tr.modifiedProperties
+| where tostring(mp.displayName) == "ConsentAction.Permissions"
+| extend ConsentType = extract(@"ConsentType:\s*(\w+)", 1, tostring(mp.newValue))
+| project TimeGenerated, App = tostring(tr.displayName), Permissions = tostring(mp.newValue), User = tostring(InitiatedBy.user.userPrincipalName), ConsentType
+```
+
+How it works:
+- `User`: InitiatedBy is a box `{ }`, not a list, so no mv-expand: read it with dots. Use userPrincipalName; displayName can show "Azure ESTS Service".
+- `ConsentType`: Principal = one user approved for themselves; AllPrincipals = an admin approved for the whole organization (higher risk). Same meaning as ConsentContext.OnBehalfOfAll.
+- The `where` must come before the `extend`, or you get 5 rows per consent and 4 empty ConsentTypes.
+
+Check: Habibi App Test shows my test user and Principal.
+
+---
+
+## Lessons from today
+
+1. An empty result is usually a typo or a name mismatch, not missing data. Check spelling first.
+   (Searched "Quiet" for an app named "Quite"; `descS` instead of `desc`.)
+2. The Entra portal shows audit rows before Log Analytics does. Wait a few minutes after an action.
+3. Reusing a test link: change both the app ID and the `scope=` and reread the URL before clicking.
+4. Registering an app also writes audit rows, including "Create application - Certificates and secrets management". Useful later for Detection #3.
+5. Before deleting or editing a Conditional Access policy I do not understand, set it to report-only first.
+
+## Lessons from Dec 6
+
+6. Property names inside JSON (dynamic) columns are case-sensitive: `modifiedProperties`, capital P. A wrong name gives an empty column, not an error.
+7. Dig first, then `tostring()` at the very end. Once a value is text, you can't open its items with `[ ]` or dots ("source must be scalar of type dynamic" error).
+8. Items can be chained in one line: `TargetResources[0].modifiedProperties[4].newValue`.
+9. `has` and `contains` ignore case ("User.read" matched "User.Read"); `==` does not.
+
+## Lessons from Dec 13
+
+10. `where` needs a yes/no test: a comparison like `==`, `in`, `has`. A bare value is an error.
+11. `mv-expand` only works on a list (square brackets). Once each row holds one item, read its fields with a dot.
+12. Look before you expand: run up to the first `mv-expand`, open one row, and see where the field really sits. (`result` sits beside `enforcedGrantControls`, not inside it.)
+13. `in` = exact match on a short value; `has` / `has_any` = a word inside long text. `in~` ignores case.
+14. Each line only sees what the line above left behind.
+15. `[ ]` is a list: mv-expand it. `{ }` is a box: go inside with dots. Expanding a box (like InitiatedBy) splits it into one row per field and gives empty columns.
+16. ConsentType (Principal vs AllPrincipals) lives inside the permissions text, so it needs `extract`; it is not a column of its own.
+
+## Lessons from Dec 16
+
+17. To find out whether a filter or missing data is the problem, comment the filter out with `//` and run again. Rows appear = the filter is wrong. Still nothing = the data isn't there.
+18. App registration "API permissions" is only what an app asks for. Only an actual consent (someone clicking Accept) creates a "Consent to application" event.
+19. Test a rule both ways. Fire check: run the attack and the row must appear. Quiet check: a harmless app (User.Read only) must stay out.
+
+## Lessons from Dec 17
+
+20. Detection and prevention go together. The rule tells me a risky consent happened; consent settings stop most of them from happening.
+21. With user consent limited to verified publishers and low-risk permissions, anything else becomes a request to an admin instead of an Accept button.
+22. "Approval required" on the consent screen is the proof the lock works. The rule still matters, because an admin can still approve a risky app.
