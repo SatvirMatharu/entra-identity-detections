@@ -1,0 +1,11 @@
+AuditLogs
+| where TimeGenerated > ago(1d)
+| where OperationName == "Consent to application"
+| mv-expand tr = TargetResources
+| mv-expand mp = tr.modifiedProperties
+| where tostring(mp.displayName) == "ConsentAction.Permissions"
+| extend Actor = tostring(InitiatedBy.user.userPrincipalName)
+| extend App = tostring(TargetResources[0].displayName)
+| where tostring(mp.newValue) has_any ("Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite", "offline_access")
+| extend ConsentType = extract(@"ConsentType:\s*(\w+)", 1, tostring(mp.newValue))
+| project TimeGenerated, Actor, App, ConsentType
