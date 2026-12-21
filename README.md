@@ -25,4 +25,4 @@ Tenant IDs, domains, user names, IP addresses and keys are removed or blurred.
 | # | Detection | Status |
 | --- | --- | --- |
 | 1 | [Risky OAuth consent grant](detections/consent-grant/) | Tested in the lab |
-| 2 | Device code sign-in | In progress |
+| 2 | Device code sign-in | In progress (attack found in the logs Dec 20) |

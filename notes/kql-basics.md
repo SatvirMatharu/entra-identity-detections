@@ -1,14 +1,34 @@
 # KQL basics and first detection drafts
 
-Lab tenant. Notes started Nov 14, 2026. Updated Dec 6, 2026.
+Lab tenant. Notes started Nov 14, 2026. Updated Dec 20, 2026.
 All times in Log Analytics are UTC. Local time (Toronto) is 5 hours behind.
 
 ---
 
 ## 1. Device-code sign-ins (draft for Detection #2)
 
-Status: UNTESTED. Written before any device-code attack has been run in the lab.
+Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2).
 Test: run the attack against my own test user and find the log row.
+
+### v2 (Dec 20, 2026): found my own device-code sign-in
+
+Attack: `Connect-MgGraph -UseDeviceCode` in PowerShell 7, signed in as my test user in a private browser window. Ran it 3 times.
+
+```kql
+SigninLogs
+| where TimeGenerated > ago(24h)
+| where AuthenticationProtocol == "deviceCode"
+| extend AbleToLogin = (ResultType == "0")
+| project TimeGenerated, UserPrincipalName, AuthenticationProtocol, AbleToLogin
+```
+
+Result: 3 rows for my test user (01:15 to 01:17 UTC), all `deviceCode`, all `AbleToLogin = true`. The rows were in SigninLogs. Not yet checked: AADNonInteractiveUserSignInLogs.
+
+![Device code sign-ins found (user names blurred)](../detections/device-code/proof.png)
+
+Next: add the column that shows which app got the tokens, then check the second table with union.
+
+### v1 (first draft, kept for comparison)
 
 ```kql
 SigninLogs
