@@ -7,8 +7,29 @@ All times in Log Analytics are UTC. Local time (Toronto) is 5 hours behind.
 
 ## 1. Device-code sign-ins (draft for Detection #2)
 
-Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2). Both sign-in tables checked on Dec 23, 2026 (query v3).
+Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2). Both sign-in tables checked (v3) and an allow-list added and tested (v4) on Dec 23, 2026.
 Test: run the attack against my own test user and find the log row.
+
+### v4 (Dec 23, 2026): allow-list with a leftanti join
+
+```kql
+let lookback = 4d;
+let AllowedApp = datatable(AppDisplayName:string)["allowedAppBro"];
+union withsource=Table SigninLogs, AADNonInteractiveUserSignInLogs
+| where TimeGenerated > ago(lookback)
+| where AuthenticationProtocol == "deviceCode"
+| join kind=leftanti AllowedApp on AppDisplayName
+| project TimeGenerated, UserPrincipalName, AppDisplayName, IPAddress, Location,
+    ResultType, ClientAppUsed, UserAgent, Table
+```
+
+How it works: the union result is the left side, my allow-list is the right side. `leftanti` throws away every sign-in whose app is on the list and keeps the rest.
+
+Tested both ways:
+- Placeholder app name on the list ("allowedAppBro"): my 3 device code rows stay.
+- Real app name on the list ("Microsoft Graph Command Line Tools"): no rows. The allow-list works.
+
+Misses: the list allows an app for everyone. Device code phishing often uses real Microsoft apps, so an attacker using an allowed app would get through. Allowing one app for one specific account is safer.
 
 ### v3 (Dec 23, 2026): both sign-in tables, one time setting
 
@@ -332,3 +353,5 @@ Check: Habibi App Test shows my test user and Principal.
 24. `ago()` turns a length of time (`4d`) into a point in time. Write `ago(lookback)`, not just `lookback`.
 25. `union withsource=Table` adds a column that says which table each row came from, but `project` drops it unless I list it.
 26. Zero rows is not proof that nothing happened. Run the table without the filter first. If it returns rows, the zero is real. If it's empty, fix the log collection before trusting the rule.
+27. Three joins on the same rows: `inner` keeps only the matches, `leftanti` keeps only the left rows with no match, `leftouter` keeps every left row.
+28. The column after `on` must exist on both sides with the same name. My list had `App`, the sign-in logs have `AppDisplayName`, so I renamed the column in my list.
