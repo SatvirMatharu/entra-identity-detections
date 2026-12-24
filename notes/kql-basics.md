@@ -24,8 +24,11 @@ union withsource=Table SigninLogs, AADNonInteractiveUserSignInLogs
 Result:
 - `lookback = 4d`: my 3 device code rows from Dec 20 show up. `lookback = 1d`: nothing. So the `let` line really controls the time window.
 - The `Table` column says SigninLogs for all 3 rows. None came from AADNonInteractiveUserSignInLogs.
+- AADNonInteractiveUserSignInLogs does have data from the last 24 hours, so the table is working. It just has no device code rows.
 
 Why I kept the union: my test only produced interactive sign-ins, but the union still covers me if a device code row lands in the non-interactive table.
+
+Why I keep both successful and failed sign-ins (no `ResultType` filter): a success can mean the account was compromised, and a failure can be an attempt or a sign of compromise. I need to know about both.
 
 ### v2 (Dec 20, 2026): found my own device-code sign-in
 
