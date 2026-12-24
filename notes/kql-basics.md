@@ -24,7 +24,8 @@ union withsource=Table SigninLogs, AADNonInteractiveUserSignInLogs
 Result:
 - `lookback = 4d`: my 3 device code rows from Dec 20 show up. `lookback = 1d`: nothing. So the `let` line really controls the time window.
 - The `Table` column says SigninLogs for all 3 rows. None came from AADNonInteractiveUserSignInLogs.
-- AADNonInteractiveUserSignInLogs does have data from the last 24 hours, so the table is working. It just has no device code rows.
+
+Check before trusting a zero: no rows from a table can mean two things. Either the activity didn't happen, or the logs never arrived. They look the same in the results, and the second one means the rule is blind. So I ran the non-interactive table on its own, without the device code filter. It returned rows, so the zero is real: the table is collecting sign-ins, and none of them used device code.
 
 Why I kept the union: my test only produced interactive sign-ins, but the union still covers me if a device code row lands in the non-interactive table.
 
@@ -330,3 +331,4 @@ Check: Habibi App Test shows my test user and Principal.
 23. `let` is a labelled box: set the value once at the top, then use the name below. If no line uses the name, the `let` does nothing.
 24. `ago()` turns a length of time (`4d`) into a point in time. Write `ago(lookback)`, not just `lookback`.
 25. `union withsource=Table` adds a column that says which table each row came from, but `project` drops it unless I list it.
+26. Zero rows is not proof that nothing happened. Run the table without the filter first. If it returns rows, the zero is real. If it's empty, fix the log collection before trusting the rule.
