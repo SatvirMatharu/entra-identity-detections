@@ -1,14 +1,31 @@
 # KQL basics and first detection drafts
 
-Lab tenant. Notes started Nov 14, 2026. Updated Dec 20, 2026.
+Lab tenant. Notes started Nov 14, 2026. Updated Dec 23, 2026.
 All times in Log Analytics are UTC. Local time (Toronto) is 5 hours behind.
 
 ---
 
 ## 1. Device-code sign-ins (draft for Detection #2)
 
-Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2).
+Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2). Both sign-in tables checked on Dec 23, 2026 (query v3).
 Test: run the attack against my own test user and find the log row.
+
+### v3 (Dec 23, 2026): both sign-in tables, one time setting
+
+```kql
+let lookback = 4d;
+union withsource=Table SigninLogs, AADNonInteractiveUserSignInLogs
+| where TimeGenerated > ago(lookback)
+| where AuthenticationProtocol == "deviceCode"
+| project TimeGenerated, Table, UserPrincipalName, AppDisplayName, IPAddress, Location,
+    ResultType, ClientAppUsed, UserAgent
+```
+
+Result:
+- `lookback = 4d`: my 3 device code rows from Dec 20 show up. `lookback = 1d`: nothing. So the `let` line really controls the time window.
+- The `Table` column says SigninLogs for all 3 rows. None came from AADNonInteractiveUserSignInLogs.
+
+Why I kept the union: my test only produced interactive sign-ins, but the union still covers me if a device code row lands in the non-interactive table.
 
 ### v2 (Dec 20, 2026): found my own device-code sign-in
 
@@ -22,11 +39,9 @@ SigninLogs
 | project TimeGenerated, UserPrincipalName, AuthenticationProtocol, AbleToLogin
 ```
 
-Result: 3 rows for my test user (01:15 to 01:17 UTC), all `deviceCode`, all `AbleToLogin = true`. The rows were in SigninLogs. Not yet checked: AADNonInteractiveUserSignInLogs.
+Result: 3 rows for my test user (01:15 to 01:17 UTC), all `deviceCode`, all `AbleToLogin = true`. The rows were in SigninLogs.
 
 ![Device code sign-ins found (user names blurred)](../detections/device-code/proof.png)
-
-Next: add the column that shows which app got the tokens, then check the second table with union.
 
 ### v1 (first draft, kept for comparison)
 
@@ -41,14 +56,14 @@ SigninLogs
 Notes:
 - ResultType is stored as text in SigninLogs. If this returns nothing when it should not, try `ResultType == "0"`.
 - Confirm in a real row that AuthenticationProtocol shows `deviceCode` in my tenant.
-- Also check AADNonInteractiveUserSignInLogs. A rule that only reads SigninLogs can miss token use.
+- A rule that only reads SigninLogs can miss token use in AADNonInteractiveUserSignInLogs (v3 reads both).
 
 Catches (expected, once tested):
 - Successful sign-ins that used the device code flow.
 
 Misses / not yet handled:
 - Legitimate device-code use (shared devices, CLI tools, meeting-room hardware) will also appear. No tuning done yet.
-- Non-interactive sign-ins (second table).
+- Non-interactive sign-ins (second table; covered in v3).
 - Failed device-code attempts (filtered out by ResultType).
 
 ---
@@ -306,3 +321,9 @@ Check: Habibi App Test shows my test user and Principal.
 20. Detection and prevention go together. The rule tells me a risky consent happened; consent settings stop most of them from happening.
 21. With user consent limited to verified publishers and low-risk permissions, anything else becomes a request to an admin instead of an Accept button.
 22. "Approval required" on the consent screen is the proof the lock works. The rule still matters, because an admin can still approve a risky app.
+
+## Lessons from Dec 23
+
+23. `let` is a labelled box: set the value once at the top, then use the name below. If no line uses the name, the `let` does nothing.
+24. `ago()` turns a length of time (`4d`) into a point in time. Write `ago(lookback)`, not just `lookback`.
+25. `union withsource=Table` adds a column that says which table each row came from, but `project` drops it unless I list it.
