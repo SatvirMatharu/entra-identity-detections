@@ -1,14 +1,32 @@
 # KQL basics and first detection drafts
 
-Lab tenant. Notes started Nov 14, 2026. Updated Dec 23, 2026.
+Lab tenant. Notes started Nov 14, 2026. Updated Dec 27, 2026.
 All times in Log Analytics are UTC. Local time (Toronto) is 5 hours behind.
 
 ---
 
 ## 1. Device-code sign-ins (draft for Detection #2)
 
-Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2). Both sign-in tables checked (v3) and an allow-list added and tested (v4) on Dec 23, 2026.
+Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2). Both sign-in tables checked (v3) and an allow-list added and tested (v4) on Dec 23, 2026. Running as a scheduled analytics rule since Dec 27, 2026: it fired on my test sign-in.
 Test: run the attack against my own test user and find the log row.
+
+### Analytics rule (Dec 27, 2026): v4 as a scheduled rule
+
+What I changed to turn the hunting query into a rule:
+- Removed `let lookback = 4d;` and `| where TimeGenerated > ago(lookback)`. The rule's own "Lookup data from the last" setting sets the time window.
+- Entity mapping: Account = `UserPrincipalName`, IP = `IPAddress`. The incident then shows who signed in and from where.
+- Schedule: runs every hour over the last hour. Severity Medium, tactic Initial Access.
+
+Fire check: ran `Connect-MgGraph -UseDeviceCode` as my test user. `Get-MgContext` showed `TokenCredentialType : DeviceCode`, which confirms the sign-in really used a device code.
+
+| Event | Time (UTC, Dec 27) |
+|---|---|
+| Device code sign-in | 22:56 |
+| Incident created | 23:48 |
+
+Result: fired, with the user and the IP address attached. The delay was 52 minutes.
+
+Misses: an hourly rule gives an attacker up to an hour, plus log delay, before anyone is alerted. A shorter schedule cuts that time but runs the query more often.
 
 ### v4 (Dec 23, 2026): allow-list with a leftanti join
 
@@ -351,3 +369,11 @@ Check: Habibi App Test shows my test user and Principal.
 26. Zero rows is not proof that nothing happened. Run the table without the filter first. If it returns rows, the zero is real. If it's empty, fix the log collection before trusting the rule.
 27. Three joins on the same rows: `inner` keeps only the matches, `leftanti` keeps only the left rows with no match, `leftouter` keeps every left row.
 28. The column after `on` must exist on both sides with the same name. My list had `App`, the sign-in logs have `AppDisplayName`, so I renamed the column in my list.
+
+## Lessons from Dec 27
+
+29. A hunting query and a rule are not the same thing. In a rule, the schedule sets the time window, so take the `ago()` filter out of the query.
+30. A rule with the wrong query still looks healthy: it is switched on and it even fires. I pasted the device code query into my consent rule by mistake and only noticed because two incidents opened for one sign-in. Open the alert and check which rule fired and what rows it returned.
+31. Keep the rule query in Git. I restored the consent rule from this repo in minutes.
+32. When the query changes, the entity mapping has to change too. It points to column names, and the consent query has `Actor`, not `UserPrincipalName`, and no IP column.
+33. "Connected via delegated access" does not say how you signed in. `Get-MgContext` does.
