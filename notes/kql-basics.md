@@ -26,6 +26,10 @@ Fire check: ran `Connect-MgGraph -UseDeviceCode` as my test user. `Get-MgContext
 
 Result: fired, with the user and the IP address attached. The delay was 52 minutes.
 
+![The incident the rule opened, times in Toronto time (workspace name covered)](../detections/device-code/incident-overview.png)
+
+![User and IP address attached to the incident (names and IP covered)](../detections/device-code/incident-entities.png)
+
 Misses: an hourly rule gives an attacker up to an hour, plus log delay, before anyone is alerted. A shorter schedule cuts that time but runs the query more often.
 
 ### v4 (Dec 23, 2026): allow-list with a leftanti join
@@ -84,7 +88,7 @@ SigninLogs
 
 Result: 3 rows for my test user (01:15 to 01:17 UTC), all `deviceCode`, all `AbleToLogin = true`. The rows were in SigninLogs.
 
-![Device code sign-ins found (user names blurred)](../detections/device-code/proof.png)
+![Device code sign-ins found (user names covered)](../detections/device-code/proof.png)
 
 ### v1 (first draft, kept for comparison)
 
