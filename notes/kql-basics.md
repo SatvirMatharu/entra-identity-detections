@@ -1,6 +1,6 @@
 # KQL basics and first detection drafts
 
-Lab tenant. Notes started Nov 14, 2026. Updated Dec 27, 2026.
+Lab tenant. Notes started Nov 14, 2026. Updated Dec 28, 2026.
 All times in Log Analytics are UTC. Local time (Toronto) is 5 hours behind.
 
 ---
@@ -381,3 +381,11 @@ Check: Habibi App Test shows my test user and Principal.
 31. Keep the rule query in Git. I restored the consent rule from this repo in minutes.
 32. When the query changes, the entity mapping has to change too. It points to column names, and the consent query has `Actor`, not `UserPrincipalName`, and no IP column.
 33. "Connected via delegated access" does not say how you signed in. `Get-MgContext` does.
+
+## Lessons from Dec 28
+
+34. When a rule fires, check which word on the list matched. An alert can be right for the wrong reason, and that hides a gap.
+35. An enterprise app has three IDs. `Get-MgOauth2PermissionGrant` needs the Object ID from Enterprise applications, not the Application ID.
+36. Blocking an app does not remove its permissions. They stay until the grant is revoked or the app is deleted.
+37. Look at who approved an app, not only at what it can do. One mail permission approved by an admin is still high risk.
+38. My own admin tools ask for strong permissions too. Take them back when the job is done.

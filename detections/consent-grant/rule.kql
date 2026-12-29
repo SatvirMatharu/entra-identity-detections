@@ -6,6 +6,6 @@ AuditLogs
 | where tostring(mp.displayName) == "ConsentAction.Permissions"
 | extend Actor = tostring(InitiatedBy.user.userPrincipalName)
 | extend App = tostring(TargetResources[0].displayName)
-| where tostring(mp.newValue) has_any ("Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite", "offline_access")
+| where tostring(mp.newValue) has_any ("Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite", "offline_access", "User.ReadWrite.All", "DelegatedPermissionGrant.ReadWrite.All")
 | extend ConsentType = extract(@"ConsentType:\s*(\w+)", 1, tostring(mp.newValue))
 | project TimeGenerated, Actor, App, ConsentType

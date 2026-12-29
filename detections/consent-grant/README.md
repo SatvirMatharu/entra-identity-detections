@@ -21,7 +21,7 @@ AuditLogs
 | where tostring(mp.displayName) == "ConsentAction.Permissions"
 | extend Actor = tostring(InitiatedBy.user.userPrincipalName)
 | extend App = tostring(TargetResources[0].displayName)
-| where tostring(mp.newValue) has_any ("Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite", "offline_access")
+| where tostring(mp.newValue) has_any ("Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite", "offline_access", "User.ReadWrite.All", "DelegatedPermissionGrant.ReadWrite.All")
 | extend ConsentType = extract(@"ConsentType:\s*(\w+)", 1, tostring(mp.newValue))
 | project TimeGenerated, Actor, App, ConsentType
 ```
@@ -71,7 +71,11 @@ Follow the [runbook](runbook.md): confirm, contain, revoke, check the damage, pr
 
 ## What it catches
 
-It catches any app that gets a risky permission on my list (Mail.Read, Mail.ReadWrite, Mail.Send, Files.ReadWrite or offline_access), and shows who approved it and whether it was for one user or the whole organization. It checks the last day of logs each time it runs.
+It catches any app that gets a risky permission on my list (Mail.Read, Mail.ReadWrite, Mail.Send, Files.ReadWrite, offline_access, User.ReadWrite.All or DelegatedPermissionGrant.ReadWrite.All), and shows who approved it and whether it was for one user or the whole organization. It checks the last day of logs each time it runs.
+
+## A gap I found (Dec 28, 2026)
+
+The rule fired when I approved a PowerShell sign-in in my lab, 12 minutes after the approval. It asked for User.ReadWrite.All, which can change any user, and DelegatedPermissionGrant.ReadWrite.All, which can give permissions to other apps. Neither was on my list. The rule only fired because the same request included offline_access. Right alert, wrong reason. I added both permissions to the list.
 
 ## What it misses
 
