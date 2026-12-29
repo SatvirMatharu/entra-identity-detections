@@ -7,7 +7,7 @@ All times in Log Analytics are UTC. Local time (Toronto) is 5 hours behind.
 
 ## 1. Device-code sign-ins (draft for Detection #2)
 
-Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2). Both sign-in tables checked (v3) and an allow-list added and tested (v4) on Dec 23, 2026. Running as a scheduled analytics rule since Dec 27, 2026: it fired on my test sign-in.
+Status: first draft below was untested. Attack run and found on Dec 20, 2026 (query v2). Both sign-in tables checked (v3) and an allow-list added and tested (v4) on Dec 23, 2026. Running as a scheduled analytics rule since Dec 27, 2026: it fired on my test sign-in. A Conditional Access policy in report-only would have blocked the same kind of sign-in (Dec 28, 2026).
 Test: run the attack against my own test user and find the log row.
 
 ### Analytics rule (Dec 27, 2026): v4 as a scheduled rule
@@ -47,6 +47,10 @@ Why exclude an emergency (break-glass) account: a wrong block policy can lock ev
 Why report-only first: it shows who would be blocked without blocking anyone. Real users of device code, such as meeting-room devices and command-line tools, show up here before they break.
 
 How to read the result: Entra admin center → Sign-in logs → the sign-in → Report-only tab. For a device code sign-in, "Report-only: Failure" means the policy would have blocked it. "Not applied" means the policy did not match.
+
+Result: ran `Connect-MgGraph -UseDeviceCode` as my test user after the fix. The sign-in still worked, because report-only does not block. The policy's impact page shows 4 sign-in events at 02:04 UTC on Dec 29, all "Report-only: Failure". With the policy on, all of them would have been blocked.
+
+![Policy impact: 4 device code sign-in events, all Report-only Failure (user name covered)](../detections/device-code/ca-policy-result.png)
 
 Mistake I made: I first picked "All agent resources" as the target. That covers AI agents only, so the policy would not have matched a PowerShell sign-in. It saved with no error. I changed it to "All resources".
 
