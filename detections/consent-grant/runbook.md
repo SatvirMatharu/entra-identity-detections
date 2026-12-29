@@ -38,6 +38,8 @@ Use the **Object ID** from Enterprise applications. I used the Application ID fi
 
 **Then revoke the sessions** of every user who approved it: Users → the user → Revoke sessions. A token the app already has can still work until it expires, often about an hour.
 
+**Check it worked:** Entra admin center → Monitoring & health → Audit logs → Activity = `Remove service principal`. Entra calls an enterprise app a service principal. You should see one Success row for each app you deleted. The block step shows up as `Update service principal`.
+
 ## 4. Check the damage
 
 - What did the app do between the approval and the block? Search by its Application ID in the sign-in logs, and in the Graph activity logs if you collect them.
@@ -57,3 +59,5 @@ Use the **Object ID** from Enterprise applications. I used the Application ID fi
 | FAke App | Mail.Read, Mail.Send, offline_access, openid | Test user | High | Blocked, deleted |
 | Quiet App | Mail.Read | Lab admin, for their own account | High | Blocked, deleted |
 | Habibi App Test | User.Read | Test user | Low | Blocked, deleted (lab cleanup) |
+
+Audit log check: three `Remove service principal` rows, all Success, one for each app.
