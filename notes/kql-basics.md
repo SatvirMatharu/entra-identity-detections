@@ -56,6 +56,8 @@ Result: ran `Connect-MgGraph -UseDeviceCode` as my test user after the fix. Repo
 
 Mistake I made: I first picked "All agent resources" as the target. That covers AI agents only, so the policy would not have matched a PowerShell sign-in. It saved with no error. I changed it to "All resources".
 
+**Do not copy this one.** This is the wrong first version, before the fix:
+
 ![The WRONG first version, before the fix: target set to All agent resources](../detections/device-code/ca-policy-wrong-target.png)
 
 ### v4 (Dec 23, 2026): allow-list with a leftanti join
