@@ -65,6 +65,10 @@ Test: my test user opened the same consent link for my test app (Mail.Read + off
 
 The rule is still needed: admins can still approve risky apps, and an attacker can still trick an admin. The settings make it rarer; the rule catches what gets through.
 
+## What to do when it fires
+
+Follow the [runbook](runbook.md): confirm, contain, revoke, check the damage, prevent.
+
 ## What it catches
 
 It catches any app that gets a risky permission on my list (Mail.Read, Mail.ReadWrite, Mail.Send, Files.ReadWrite or offline_access), and shows who approved it and whether it was for one user or the whole organization. It checks the last day of logs each time it runs.
