@@ -32,6 +32,24 @@ Result: fired, with the user and the IP address attached. The delay was 52 minut
 
 Misses: an hourly rule gives an attacker up to an hour, plus log delay, before anyone is alerted. A shorter schedule cuts that time but runs the query more often.
 
+### Prevention (Dec 28, 2026): Conditional Access policy for device code
+
+| Setting | Value |
+|---|---|
+| Users | All users, one account excluded |
+| Target resources | All resources |
+| Condition | Authentication flows: Device code flow |
+| Grant | Block access |
+| State | Report-only |
+
+Why exclude an emergency (break-glass) account: a wrong block policy can lock every admin out of the tenant. An emergency account stays outside the policy so someone can still get in and fix it. It should be used only in an emergency, and every sign-in to it should raise an alert.
+
+Why report-only first: it shows who would be blocked without blocking anyone. Real users of device code, such as meeting-room devices and command-line tools, show up here before they break.
+
+How to read the result: Entra admin center → Sign-in logs → the sign-in → Report-only tab. For a device code sign-in, "Report-only: Failure" means the policy would have blocked it. "Not applied" means the policy did not match.
+
+Mistake I made: I first picked "All agent resources" as the target. That covers AI agents only, so the policy would not have matched a PowerShell sign-in. It saved with no error. I changed it to "All resources".
+
 ### v4 (Dec 23, 2026): allow-list with a leftanti join
 
 ```kql
