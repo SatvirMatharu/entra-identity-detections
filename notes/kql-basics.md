@@ -48,7 +48,7 @@ Why report-only first: it shows who would be blocked without blocking anyone. Re
 
 How to read the result: Entra admin center → Sign-in logs → the sign-in → Report-only tab. For a device code sign-in, "Report-only: Failure" means the policy would have blocked it. "Not applied" means the policy did not match.
 
-Result: ran `Connect-MgGraph -UseDeviceCode` as my test user after the fix. The sign-in still worked, because report-only does not block. The policy's impact page shows 4 sign-in events at 02:04 UTC on Dec 29, all "Report-only: Failure". With the policy on, all of them would have been blocked.
+Result: ran `Connect-MgGraph -UseDeviceCode` as my test user after the fix. Report-only does not block anything. The policy's impact page shows 4 sign-in events at 02:04 UTC on Dec 29, all "Report-only: Failure". With the policy on, all of them would have been blocked.
 
 ![Policy impact: 4 device code sign-in events, all Report-only Failure (user name covered)](../detections/device-code/ca-policy-result.png)
 
