@@ -42,6 +42,8 @@ Misses: an hourly rule gives an attacker up to an hour, plus log delay, before a
 | Grant | Block access |
 | State | Report-only |
 
+![The final policy: All resources, device code flow, block, report-only](../detections/device-code/ca-policy-report-only.png)
+
 Why exclude an emergency (break-glass) account: a wrong block policy can lock every admin out of the tenant. An emergency account stays outside the policy so someone can still get in and fix it. It should be used only in an emergency, and every sign-in to it should raise an alert.
 
 Why report-only first: it shows who would be blocked without blocking anyone. Real users of device code, such as meeting-room devices and command-line tools, show up here before they break.
@@ -54,9 +56,7 @@ Result: ran `Connect-MgGraph -UseDeviceCode` as my test user after the fix. Repo
 
 Mistake I made: I first picked "All agent resources" as the target. That covers AI agents only, so the policy would not have matched a PowerShell sign-in. It saved with no error. I changed it to "All resources".
 
-![First version: target set to All agent resources](../detections/device-code/ca-policy-wrong-target.png)
-
-![Corrected policy: All resources, report-only](../detections/device-code/ca-policy-report-only.png)
+![The WRONG first version, before the fix: target set to All agent resources](../detections/device-code/ca-policy-wrong-target.png)
 
 ### v4 (Dec 23, 2026): allow-list with a leftanti join
 
