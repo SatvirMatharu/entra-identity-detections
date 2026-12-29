@@ -16,11 +16,15 @@ Entra admin center → Enterprise applications → All applications → the app 
 
 Take a screenshot of the permissions and the users now. You lose this page when you delete the app.
 
+![User consent tab for FAke App: mail read, mail send and offline access, approved by one user (columns moved closer together)](runbook-1-permissions.png)
+
 ## 2. Contain: stop it
 
 The app → Properties → "Enabled for users to sign-in?" = No → Save. The activation status changes to Deactivated.
 
 This does not remove the permissions. In my test, all of them were still listed after I blocked the app.
+
+![The app after blocking: Deactivated, sign-in set to No](runbook-2-blocked.png)
 
 ## 3. Revoke: take the access away
 
@@ -39,6 +43,8 @@ Use the **Object ID** from Enterprise applications. I used the Application ID fi
 **Then revoke the sessions** of every user who approved it: Users → the user → Revoke sessions. A token the app already has can still work until it expires, often about an hour.
 
 **Check it worked:** Entra admin center → Monitoring & health → Audit logs → Activity = `Remove service principal`. Entra calls an enterprise app a service principal. You should see one Success row for each app you deleted. The block step shows up as `Update service principal`.
+
+![Audit log: three Remove service principal rows, all Success](runbook-3-removed.png)
 
 ## 4. Check the damage
 

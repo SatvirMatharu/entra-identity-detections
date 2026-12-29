@@ -50,6 +50,10 @@ How to read the result: Entra admin center → Sign-in logs → the sign-in → 
 
 Mistake I made: I first picked "All agent resources" as the target. That covers AI agents only, so the policy would not have matched a PowerShell sign-in. It saved with no error. I changed it to "All resources".
 
+![First version: target set to All agent resources](../detections/device-code/ca-policy-wrong-target.png)
+
+![Corrected policy: All resources, report-only](../detections/device-code/ca-policy-report-only.png)
+
 ### v4 (Dec 23, 2026): allow-list with a leftanti join
 
 ```kql
