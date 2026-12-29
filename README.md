@@ -2,7 +2,7 @@
 
 > As an identity security practitioner, I run real Entra attacks in my own lab, then build and test the KQL detections and the fixes.
 
-Detections, labs and notes from my Microsoft Entra ID attack-and-detection practice.
+Detections and notes from my Microsoft Entra ID attack-and-detection practice.
 Every attack here was run only against my own lab tenant and test users I created.
 Tenant IDs, domains, user names, IP addresses and keys are removed or blurred.
 
@@ -10,8 +10,8 @@ Tenant IDs, domains, user names, IP addresses and keys are removed or blurred.
 
 | Folder | What goes in it |
 | --- | --- |
-| `detections/` | One folder per detection: the rule, a ~300-word note (attack, log evidence, what it catches, what it misses) and a redacted proof row |
-| `notes/` | Working notes: `kql-basics.md` |
+| `detections/` | One folder per detection: the rule, the attack, the proof, prevention, what it catches and what it misses |
+| `notes/` | What I learned while building the queries: how they changed, my mistakes and the lessons |
 
 ## Lab setup
 

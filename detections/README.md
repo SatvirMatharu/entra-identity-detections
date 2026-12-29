@@ -1,7 +1,8 @@
 # Detections
 
-One folder per detection, for example `consent-grant/`:
+One folder per detection:
 
-- `rule.kql`: the analytics rule query
-- `README.md`: about 300 words covering the attack, what the log shows, what the rule catches, what it misses
-- `proof.png` or `proof.md`: a redacted row showing it fired in the lab
+- `README.md`: the attack, what the log shows, the rule, proof, prevention, what it catches and what it misses
+- `rule.kql`: the rule on its own, ready to copy
+- `runbook.md` (Detection #1): what to do when the rule fires
+- Screenshots from my lab, with private details covered

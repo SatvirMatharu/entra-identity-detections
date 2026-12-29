@@ -56,7 +56,7 @@ Quiet test: I also signed in normally, without a device code. That sign-in did n
 
 ## What it misses
 
-- Any app on the allowed list. If the attacker uses one of those, there is no alert.
+- Any app on the allowed list. It is allowed for everyone, and device code phishing often uses real Microsoft apps. Allowing one app for one account is safer.
 - Logs that arrive late. The rule runs every hour and looks back one hour. If a log takes too long to arrive, the rule can miss it completely.
 - The hour between two runs. An attacker can already be working before the alert opens.
 
@@ -71,5 +71,9 @@ The policy:
 The result:
 
 ![Policy result (user name covered)](ca-policy-result.png)
+
+- **Why report-only first:** it shows who would be blocked without blocking anyone. Real users of device code, like meeting-room devices and command-line tools, show up here before they break.
+- **Why exclude an account:** a wrong block policy can lock every admin out of the tenant. In a company, this should be an emergency (break-glass) account that nobody uses day to day, with an alert on every sign-in to it.
+- **How to read the result:** Entra admin center → Sign-in logs → the sign-in → Report-only tab. "Failure" means the policy would have blocked it. "Not applied" means it did not match.
 
 If an account is already hit: delete any device the attacker registered, revoke the sessions, then reset the password. A new password alone does not remove a registered device.

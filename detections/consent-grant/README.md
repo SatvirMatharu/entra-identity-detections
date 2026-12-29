@@ -82,3 +82,4 @@ The rule fired when I approved a PowerShell sign-in in my lab, 12 minutes after 
 - Any risky permission that isn't on my list.
 - Application permissions. When an admin grants an app permissions to act as itself with no user, it can be logged as a different operation, so this rule won't see it.
 - It fires on legitimate apps that need mail access too. There's no allow-list.
+- One user or the whole organization, the severity is the same. The rule shows ConsentType but doesn't use it to raise the severity.
