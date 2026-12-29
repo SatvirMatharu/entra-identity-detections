@@ -47,6 +47,8 @@ The user and the IP address attached to it (covered here):
 
 ![User and IP address attached to the incident](incident-entities.png)
 
+Quiet test: I also signed in normally, without a device code. That sign-in did not raise an alert. Every alert from this rule pointed back to the device code sign-in.
+
 ## What it catches
 
 - Device code sign-ins in both tables, interactive and non-interactive.
