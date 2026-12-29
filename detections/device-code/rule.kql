@@ -1,0 +1,6 @@
+let AllowedApp = datatable(AppDisplayName:string)["allowedAppBro"];
+union withsource=Table SigninLogs, AADNonInteractiveUserSignInLogs
+| where AuthenticationProtocol == "deviceCode"
+| join kind=leftanti AllowedApp on AppDisplayName
+| project TimeGenerated, UserPrincipalName, AppDisplayName, IPAddress, Location,
+    ResultType, ClientAppUsed, UserAgent, Table
